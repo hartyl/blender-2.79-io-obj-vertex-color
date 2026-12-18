@@ -24,7 +24,7 @@ import bpy
 import mathutils
 import bpy_extras.io_utils
 
-from bpy_extras.wm_utils.progress_report import (
+from progress_report import (
     ProgressReport,
     ProgressReportSubstep,
 )
@@ -281,6 +281,7 @@ def write_file(filepath, objects, scene,
                EXPORT_SMOOTH_GROUPS_BITFLAGS=False,
                EXPORT_NORMALS=False,
                EXPORT_COLORS=True,
+               EXPORT_EMPTIES=False,
                EXPORT_UV=True,
                EXPORT_MTL=True,
                EXPORT_APPLY_MODIFIERS=True,
@@ -291,6 +292,7 @@ def write_file(filepath, objects, scene,
                EXPORT_KEEP_VERT_ORDER=False,
                EXPORT_POLYGROUPS=False,
                EXPORT_CURVE_AS_NURBS=True,
+               EXPORT_ANIMATION=False,
                EXPORT_GLOBAL_MATRIX=None,
                EXPORT_PATH_MODE='AUTO',
                progress=ProgressReport(),
@@ -382,6 +384,24 @@ def write_file(filepath, objects, scene,
                 subprogress1.enter_substeps(len(obs))
                 for ob, ob_mat in obs:
                     with ProgressReportSubstep(subprogress1, 6) as subprogress2:
+                        if EXPORT_ANIMATION:
+                            if ob.type == 'ARMATURE':
+                                # Up to and including the end frame.
+                                for k, bone in ob.pose.bones.items():
+                                    fw('B %s\n' % (bone.name.split(':')[1]))
+                                    for f in range(scene.frame_start, scene.frame_end + 1):
+                                        scene.frame_set(f, 0.0)
+                                        if bone.parent:
+                                            loc = (EXPORT_GLOBAL_MATRIX*ob_mat*(bone.head - bone.parent.head))[:]
+                                        else:
+                                            loc = (EXPORT_GLOBAL_MATRIX*ob_mat*(bone.head))[:]
+                                        fw('%.4f %.4f %.4f\n' % loc)
+                                continue
+                        if EXPORT_EMPTIES:
+                            if ob.type == 'EMPTY':
+                                loc = ob.location*EXPORT_GLOBAL_MATRIX *ob_mat
+                                fw('E %s %.4f %.4f %.4f %s\n' % (ob.name, loc[0], loc[1], loc[2], ob.empty_draw_type))  # Write Object name
+                                continue
                         uv_unique_count = no_unique_count = 0
 
                         # Nurbs curve support
@@ -509,7 +529,8 @@ def write_file(filepath, objects, scene,
                                 obnamestring = '%s_%s' % (name_compat(name1), name_compat(name2))
 
                             if EXPORT_BLEN_OBS:
-                                fw('o %s\n' % obnamestring)  # Write Object name
+                                fw('o %s\n' % ob.name)  # Write Object name
+                                #fw('o %s\n' % obnamestring)  # Write Object name
                             else:  # if EXPORT_GROUP_BY_OB:
                                 fw('g %s\n' % obnamestring)
 
@@ -742,6 +763,7 @@ def _write(context, filepath,
            EXPORT_SMOOTH_GROUPS_BITFLAGS,
            EXPORT_NORMALS,  # ok
            EXPORT_COLORS,
+           EXPORT_EMPTIES,
            EXPORT_UV,  # ok
            EXPORT_MTL,
            EXPORT_APPLY_MODIFIERS,  # ok
@@ -771,16 +793,16 @@ def _write(context, filepath,
         orig_frame = scene.frame_current
 
         # Export an animation?
-        if EXPORT_ANIMATION:
-            scene_frames = range(scene.frame_start, scene.frame_end + 1)  # Up to and including the end frame.
-        else:
-            scene_frames = [orig_frame]  # Dont export an animation.
+        #if EXPORT_ANIMATION:
+        #    scene_frames = range(scene.frame_start, scene.frame_end + 1)  # Up to and including the end frame.
+        #else:
+        scene_frames = [orig_frame]  # Dont export an animation.
 
         # Loop through all frames in the scene and export.
         progress.enter_substeps(len(scene_frames))
         for frame in scene_frames:
-            if EXPORT_ANIMATION:  # Add frame to the filepath.
-                context_name[2] = '_%.6d' % frame
+            #if EXPORT_ANIMATION:  # Add frame to the filepath.
+            #    context_name[2] = '_%.6d' % frame
 
             scene.frame_set(frame, 0.0)
             if EXPORT_SEL_ONLY:
@@ -800,6 +822,7 @@ def _write(context, filepath,
                        EXPORT_SMOOTH_GROUPS_BITFLAGS,
                        EXPORT_NORMALS,
                        EXPORT_COLORS,
+                       EXPORT_EMPTIES,
                        EXPORT_UV,
                        EXPORT_MTL,
                        EXPORT_APPLY_MODIFIERS,
@@ -810,6 +833,7 @@ def _write(context, filepath,
                        EXPORT_KEEP_VERT_ORDER,
                        EXPORT_POLYGROUPS,
                        EXPORT_CURVE_AS_NURBS,
+                       EXPORT_ANIMATION,
                        EXPORT_GLOBAL_MATRIX,
                        EXPORT_PATH_MODE,
                        progress,
@@ -834,6 +858,7 @@ def save(context,
          use_edges=True,
          use_normals=False,
          use_colors=True,
+         use_empties=False,
          use_smooth_groups=False,
          use_smooth_groups_bitflags=False,
          use_uvs=True,
@@ -859,6 +884,7 @@ def save(context,
            EXPORT_SMOOTH_GROUPS_BITFLAGS=use_smooth_groups_bitflags,
            EXPORT_NORMALS=use_normals,
            EXPORT_COLORS=use_colors,
+           EXPORT_EMPTIES=use_empties,
            EXPORT_UV=use_uvs,
            EXPORT_MTL=use_materials,
            EXPORT_APPLY_MODIFIERS=use_mesh_modifiers,

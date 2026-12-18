@@ -239,6 +239,11 @@ class ExportOBJ(bpy.types.Operator, ExportHelper, IOOBJOrientationHelper):
             description="Add RGB channel to the position attribute",
             default=True,
             )
+    use_empties = BoolProperty(
+            name="Include Empty Nodes",
+            description="Write Empty Nodes location and size",
+            default=False,
+            )
     use_uvs = BoolProperty(
             name="Include UVs",
             description="Write out the active UV coordinates",
